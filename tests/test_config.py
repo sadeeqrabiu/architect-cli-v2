@@ -71,3 +71,31 @@ def test_config_file_never_overwrites_broken_json(tmp_path: Path) -> None:
     assert cfg.error
     cfg.update(theme="x")
     assert path.read_text() == "{oops"
+
+
+def test_update_keeps_changes_made_on_disk_since_load(tmp_path: Path) -> None:
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({"model": "a", "show_sidebar": True}))
+    cfg = ConfigFile(path)
+    cfg.load()
+    # Someone edits the file while the app runs (another session, an editor).
+    path.write_text(json.dumps({"model": "a", "show_sidebar": True, "max_context_tokens": 16000}))
+    cfg.update(show_sidebar=False)
+    assert json.loads(path.read_text()) == {
+        "model": "a",
+        "show_sidebar": False,
+        "max_context_tokens": 16000,
+    }
+
+
+def test_update_skips_a_file_broken_since_load(tmp_path: Path) -> None:
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({"theme": "a"}))
+    cfg = ConfigFile(path)
+    cfg.load()
+    path.write_text("{ half-typed")
+    cfg.update(theme="b")
+    assert path.read_text() == "{ half-typed"
+    path.write_text(json.dumps({"theme": "a"}))  # fixed again: saving works
+    cfg.update(theme="b")
+    assert json.loads(path.read_text()) == {"theme": "b"}

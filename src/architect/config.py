@@ -156,26 +156,39 @@ class ConfigFile:
         self.data: dict[str, Any] = {}
         self.error: str | None = None
 
-    def load(self) -> dict[str, Any]:
+    def _read(self) -> tuple[dict[str, Any], str | None]:
+        """The file's contents now, or ({}, error) when it can't be used."""
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
         except FileNotFoundError:
-            raw = {}
+            return {}, None
         except (OSError, json.JSONDecodeError) as exc:
-            self.error = f"Could not read {self.path}: {exc}"
             log.warning("config_read_failed path=%s error=%s", self.path, exc)
-            raw = {}
+            return {}, f"Could not read {self.path}: {exc}"
         if not isinstance(raw, dict):
-            self.error = f"{self.path} must contain a JSON object"
-            raw = {}
-        self.data = raw
-        return dict(raw)
+            return {}, f"{self.path} must contain a JSON object"
+        return raw, None
+
+    def load(self) -> dict[str, Any]:
+        self.data, self.error = self._read()
+        return dict(self.data)
 
     def update(self, **changes: Any) -> None:
-        """Write changed keys. A no-op when nothing actually changed."""
-        changed = {k: v for k, v in changes.items() if self.data.get(k) != v}
-        if not changed or self.error:
+        """Write changed keys. A no-op when nothing actually changed.
+
+        The file is read again first, so keys someone changed while the app was
+        running (an editor, another session) are kept rather than overwritten
+        with what was loaded at startup.
+        """
+        if self.error:
             # Never overwrite a file we could not parse; the user may be editing it.
+            return
+        current, error = self._read()
+        if error:
+            return
+        self.data = current
+        changed = {k: v for k, v in changes.items() if self.data.get(k) != v}
+        if not changed:
             return
         self.data.update(changed)
         self.path.parent.mkdir(parents=True, exist_ok=True)
