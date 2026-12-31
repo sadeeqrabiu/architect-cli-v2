@@ -5,7 +5,9 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from textual import events
 from textual.content import Content
+from textual.widgets import Static
 
 from architect import __version__
 
@@ -111,18 +113,62 @@ def display_path(root: Path) -> str:
         return str(root)
 
 
-def banner(root: Path, branch: str) -> Content:
-    title = ("[b]Architect CLI[/b]", f"[dim]v{__version__}[/dim]")
-    first = (len(LOGO) - len(title)) // 2  # centre the title beside the mark
-    beside = [""] * len(LOGO)
-    beside[first : first + len(title)] = title
-    lines = [f"{mark}   {text}" for mark, text in zip(LOGO, beside, strict=True)]
-    where = "[dim]$path[/dim]" + ("  [dim]$branch[/dim]" if branch else "")
+TITLE = "Architect CLI"
+TAGLINE = ("OSGuild", "open-source coding assistant")
+TIPS = ("/ commands", "@ attach a file", "esc cancel", "ctrl+c twice to quit")
+GAP = "   "  # between the mark and the title beside it
+
+
+def _pack(items: tuple[str, ...], width: int, separator: str) -> list[str]:
+    """Join items into lines no wider than `width`, breaking only between items."""
+    lines: list[str] = []
+    line = ""
+    for item in items:
+        joined = f"{line}{separator}{item}" if line else item
+        if line and len(joined) > width:
+            lines.append(line)
+            line = item
+        else:
+            line = joined
+    if line:
+        lines.append(line)
+    return lines
+
+
+def _dim(text: str) -> Content:
+    return Content.from_markup("[dim]$t[/dim]", t=text)
+
+
+def banner(root: Path, branch: str, width: int = 80) -> Content:
+    """The start screen. Narrow panes get the title under the mark, not beside it."""
+    mark = [Content.from_markup(line) for line in LOGO]
+    title = [Content.from_markup("[b]$t[/b]", t=TITLE), _dim(f"v{__version__}")]
+    mark_width = len(str(mark[0]))
+    if width >= mark_width + len(GAP) + len(TITLE):
+        first = (len(mark) - len(title)) // 2  # centre the title beside the mark
+        beside = [Content("")] * len(mark)
+        beside[first : first + len(title)] = title
+        lines = [m + GAP + t for m, t in zip(mark, beside, strict=True)]
+    else:
+        lines = [*mark, Content(""), *title]
+    where = (display_path(root), branch) if branch else (display_path(root),)
     lines += [
-        "",
-        "[dim]OSGuild · open-source coding assistant[/dim]",
-        where,
-        "",
-        "[dim]/ commands   @ attach a file   esc cancel   ctrl+c twice to quit[/dim]",
+        Content(""),
+        *(_dim(line) for line in _pack(TAGLINE, width, " · ")),
+        *(_dim(line) for line in _pack(where, width, "  ")),
+        Content(""),
+        *(_dim(line) for line in _pack(TIPS, width, GAP)),
     ]
-    return Content.from_markup("\n".join(lines), path=display_path(root), branch=branch)
+    return Content("\n").join(lines)
+
+
+class Banner(Static):
+    """Lays the start screen out for its own width, again whenever that changes."""
+
+    def __init__(self, root: Path, branch: str, *, classes: str | None = None) -> None:
+        super().__init__(banner(root, branch), classes=classes)
+        self.root = root
+        self.branch = branch
+
+    def on_resize(self, event: events.Resize) -> None:
+        self.update(banner(self.root, self.branch, event.size.width))

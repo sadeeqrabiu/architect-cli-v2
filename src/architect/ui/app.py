@@ -38,7 +38,7 @@ from architect.prompts import SYSTEM_PROMPT
 from architect.references import current_query, expand_references, match_files
 from architect.sessions import DisplayItem, LoadedSession, Session, SessionStore
 from architect.tools.executor import ToolExecutor, ToolResult
-from architect.ui.banner import HELP_TEXT, banner, git_branch
+from architect.ui.banner import HELP_TEXT, Banner, git_branch
 from architect.ui.commands import Command, find_command, match_commands
 from architect.ui.menus import ModelPicker, render_command_menu, render_file_menu
 from architect.ui.question_modal import QuestionModal
@@ -487,7 +487,7 @@ class ArchitectApp(App[None]):
         self.call_after_refresh(self.chat.scroll_end, animate=False)
 
     def _show_banner(self) -> None:
-        self._banner = Static(banner(self.root, self._branch), classes="banner")
+        self._banner = Banner(self.root, self._branch, classes="banner")
         self.chat.mount(self._banner)
 
     def _hide_banner(self) -> None:

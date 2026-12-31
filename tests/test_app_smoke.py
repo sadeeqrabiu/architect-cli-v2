@@ -315,3 +315,21 @@ async def test_model_command_with_name(tmp_path: Path, project: Path, settings: 
         await pilot.pause()
         assert app.settings.model == "llama3.1"
         assert "for this session" in chat_text(app)  # no config file in this app
+
+
+async def test_banner_fits_narrow_panes(tmp_path: Path, project: Path, settings: Settings) -> None:
+    from architect.ui.banner import Banner
+
+    app = make_app(tmp_path, project, settings, [])
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.pause()
+        wide = str(app.query_one(Banner).content).splitlines()
+        assert any("Architect CLI" in line and "█" in line for line in wide)  # title beside mark
+        await pilot.resize_terminal(56, 40)  # file tree open: about 20 columns left for chat
+        await pilot.pause()
+        narrow = str(app.query_one(Banner).content).splitlines()
+        assert "Architect CLI" in narrow  # title on its own line, under the mark
+        # Hints break between items, never mid-phrase.
+        assert {"/ commands", "@ attach a file", "esc cancel", "ctrl+c twice to quit"} <= set(
+            narrow
+        )

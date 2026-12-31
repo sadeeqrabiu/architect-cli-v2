@@ -24,6 +24,8 @@ Screen {
 #sidebar DirectoryTree {
     background: transparent;
     color: $foreground 70%;
+    scrollbar-size-horizontal: 0;
+    scrollbar-size-vertical: 1;
 }
 
 #main {
@@ -43,6 +45,7 @@ Screen {
 }
 
 .banner {
+    width: 1fr;
     margin-bottom: 1;
 }
 
@@ -156,13 +159,21 @@ MarkdownLink {
     margin-bottom: 1;
 }
 
+/* The model name keeps its room; the key hints give way (cut with …) on narrow panes. */
 #status-left {
-    width: 1fr;
+    width: auto;
+    max-width: 100%;
     color: $primary;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
 }
 
 #status-right {
-    width: auto;
+    width: 1fr;
+    padding-left: 2;
+    text-align: right;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
 }
 
 #menu {
